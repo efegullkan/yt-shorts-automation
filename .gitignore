@@ -1,0 +1,30 @@
+# secrets and local data — never commit
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite3
+client_secret*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# media produced locally
+*.mp4
+*.mp3
+*.wav
+music/*/*
+!music/*/.gitkeep
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

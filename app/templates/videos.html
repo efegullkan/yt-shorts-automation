@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Videos{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Videos</h1>
+    <p>Videos of all channels. Search, filter, select and act in bulk.</p>
+  </div>
+</div>
+
+<form class="tool-bar" method="get" action="/videos" role="search">
+  <input type="hidden" name="status" value="{{ status or '' }}">
+  <input type="search" name="search" value="{{ search }}" placeholder="Search title, topic or #number…">
+  <select name="channel" onchange="this.form.submit()">
+    <option value="">All channels</option>
+    {% for k in channels %}<option value="{{ k.id }}" {{ 'selected' if channel_id == k.id }}>{{ k.name }}</option>{% endfor %}
+  </select>
+  <button class="btn">Search</button>
+</form>
+
+{% set q = ('&channel=' ~ channel_id if channel_id else '') ~ ('&search=' ~ search|urlencode if search else '') %}
+<div class="filter">
+  <a href="/videos?{{ q[1:] }}" class="{{ 'active' if not status }}">All</a>
+  {% for code, name in VIDEO_STATUSES.items() %}
+  <a href="/videos?status={{ code }}{{ q }}" class="{{ 'active' if status == code }}">{{ name }}{% if ist[code] %} <span class="counter">{{ ist[code] }}</span>{% endif %}</a>
+  {% endfor %}
+</div>
+
+<div class="bulk" id="bulk">
+  <b id="selected">0</b>&nbsp;videos selected
+  <button class="btn" onclick="bulk('cancel')">✕ Cancel</button>
+  <button class="btn" onclick="bulk('repeat')">↻ Queue again</button>
+  <button class="btn danger" onclick="bulk('delete')">🗑 Delete</button>
+  <button class="btn" onclick="cleanSelection()">Cancel</button>
+</div>
+
+{% if videos %}
+<div class="painting-kap"><table class="video-painting">
+  <thead><tr>
+    <th style="width:34px"><input type="checkbox" id="all" title="Select all"></th>
+    <th style="width:58px"></th><th>Video</th><th>Channel</th><th>Status</th><th>Duration</th><th>Cost</th><th>Date</th><th style="width:130px"></th>
+  </tr></thead>
+  <tbody>
+  {% for v in videos %}
+  {% set k = cover(v.file) %}
+  <tr>
+    <td><input type="checkbox" class="sec" value="{{ v.id }}"></td>
+    <td><a href="/videos/{{ v.id }}" class="mini-cover">{% if k %}<img src="{{ k }}" loading="lazy">{% else %}<span>{{ '…' if v.status in ('queued','generating') else '—' }}</span>{% endif %}</a></td>
+    <td>
+      <a href="/videos/{{ v.id }}"><b>#{{ v.id }}</b></a>
+      <div class="shorten">{{ v.title or v.topic or '—' }}</div>
+    </td>
+    <td><span class="color-point" style="background:{{ v.accent_color }}"></span>{{ v.channel_name }}</td>
+    <td>
+      <span class="status d-{{ v.status }}">{{ VIDEO_STATUSES[v.status] }}</span>
+      {% if v.status == 'generating' and v.stage %}<div class="small muted">{{ STAGES.get(v.stage, v.stage) }}{{ ' · cancelling' if v.cancel_requested }}</div>{% endif %}
+      {% if v.status == 'error' %}<div class="small muted shorten" title="{{ v.error }}">{{ (v.error or '')[:60] }}</div>{% endif %}
+    </td>
+    <td>{{ v.duration_sec | duration }}</td>
+    <td>{{ v.cost_usd | usd if v.cost_usd else '—' }}</td>
+    <td class="small">{{ v.created_at | date }}{% if v.scheduled_publish %}<div class="muted">publish {{ v.scheduled_publish | date }}</div>{% endif %}</td>
+    <td class="line-transaction">
+      {% if v.status == 'approval_pending' %}<a class="btn small-btn" href="/approval#v{{ v.id }}">Review</a>{% endif %}
+      {% if v.status in ('queued', 'generating') and not v.cancel_requested %}<button class="icon-btn" title="Cancel" onclick="transaction('/videos/{{ v.id }}/cancel', {}, 'Cancel #{{ v.id }}?')">✕</button>{% endif %}
+      {% if v.status in ('error', 'cancel') %}<button class="icon-btn" title="Queue again" onclick="transaction('/videos/{{ v.id }}/repeat')">↻</button>{% endif %}
+      {% if v.file %}<a class="icon-btn" title="Download" href="/media/{{ v.file }}?download=1">⤓</a>{% endif %}
+      {% if v.status != 'generating' %}<button class="icon-btn" title="Delete" onclick="transaction('/videos/{{ v.id }}/delete', {}, 'Permanently delete #{{ v.id }} and its file?')">🗑</button>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="small muted">Showing the newest 200 videos. Narrow down with search and filters.</p>
+{% else %}<div class="card empty"><b>No videos</b>No videos match this filter.</div>{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+const choices = () => [...document.querySelectorAll(".sec:checked")].map(c => c.value);
+function updateChoice() {
+  const n = choices().length;
+  document.getElementById("selected").textContent = n;
+  document.getElementById("bulk").classList.toggle("light", n > 0);
+}
+function cleanSelection() { document.querySelectorAll(".sec, #all").forEach(c => c.checked = false); updateChoice(); }
+document.querySelectorAll(".sec").forEach(c => c.addEventListener("change", updateChoice));
+const all = document.getElementById("all");
+if (all) all.addEventListener("change", () => { document.querySelectorAll(".sec").forEach(c => c.checked = all.checked); updateChoice(); });
+function bulk(transactionName) {
+  const ids = choices();
+  const question = { cancel: `Cancel ${ids.length} videos?`, repeat: `Queue ${ids.length} videos again?`,
+                 delete: `Permanently delete ${ids.length} videos and their files?` }[transactionName];
+  transaction("/videos/bulk", { transaction: transactionName, id: ids }, question);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,18 @@
+{
+  "name": "Cosmic Scale",
+  "lang": "en",
+  "content_kind": "script",
+  "status": "test",
+  "niche": "Short videos that make the size, distance and time scales of space feel real through visual comparisons: planets, moons, stars, black holes and the history of the universe.",
+  "style_guide": "AUDIENCE: curious viewers of all ages; no physics background assumed.\n\nTONE: calm, wonder-driven documentary voice. Short sentences, one big idea per scene.\n\nCONTENT RULES:\n- Every video is built around ONE surprising comparison (e.g. how many Earths fit inside the Sun).\n- Numbers come from NASA/ESA sources and are rounded for the ear.\n- Prefer scale_compare, big_number and map/mechanism scenes over text cards.\n\nENDING: a short question to the viewer that loops back to the hook.\n\nAVOID: speculation presented as fact, doomsday framing, pseudoscience.",
+  "brand_name": "Cosmic Scale",
+  "accent_color": "#ffd24a",
+  "source_note": "Source: NASA",
+  "publish_hours": "12:30, 19:00",
+  "daily_video": 1,
+  "voice_id": "en-US-BrianMultilingualNeural",
+  "voice_speed": 1.0,
+  "target_duration": 55,
+  "backdrop": "space",
+  "web_search": 0
+}

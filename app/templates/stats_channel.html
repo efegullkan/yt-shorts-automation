@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ k.name }} · Statistics{% endblock %}
+{% macro percent(v) %}{% if v is none %}<span class="muted">—</span>{% else %}<span class="{{ 'rise' if v >= 0 else 'fall' }}">{{ '+' if v > 0 }}{{ '%.1f' % v }}%</span>{% endif %}{% endmacro %}
+{% macro date_short(s) %}{{ s[8:10] ~ '.' ~ s[5:7] ~ '.' ~ s[0:4] if s else '—' }}{% endmacro %}
+{% block content %}
+{% set o = r.summary or {} %}{% set s = r.last28 or {} %}
+<div class="page-head">
+  <div>
+    <a class="small" href="/stats">← All channels</a>
+    <h1 class="ist-title">{% if o.image %}<img src="{{ o.image }}" alt="" referrerpolicy="no-referrer">{% endif %}{{ k.name }}</h1>
+    <p>{% if o.name and o.name != k.name %}On YouTube: <b>{{ o.name }}</b> · {% endif %}{{ LANGS[k.lang] }}{% if r.period %} · last 28 days: {{ date_short(r.period.head) }} – {{ date_short(r.period.bit) }}{% endif %}</p>
+  </div>
+  {% if r.connected %}
+  <div class="ist-refresh">
+    <span class="small muted">Last updated: {{ time }}</span>
+    <a class="btn" href="/stats/{{ k.id }}?refresh=1" onclick="this.textContent='Fetching…'">Refresh</a>
+    {% if o.id %}<a class="btn" href="https://studio.youtube.com/channel/{{ o.id }}/analytics" target="_blank" rel="noopener">YouTube Studio</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not r.connected %}
+<div class="card empty-card">
+  <b>This channel is not connected to YouTube.</b>
+  <p class="muted">Once connected, subscribers, views, top videos and revenue appear here.</p>
+  <a class="btn main" href="/channels/{{ k.id }}/youtube/connect">Connect to YouTube</a>
+</div>
+{% else %}
+
+{% for h in r.errors or [] %}<div class="notification warning">{{ h }}{% if r.old %} Showing the most recently fetched numbers.{% endif %}</div>{% endfor %}
+{% if r.dropped %}<div class="notification warning">The YouTube connection is broken. <a href="/channels/{{ k.id }}/youtube/connect">Reconnect</a></div>
+{% elif not r.analytics_permission %}<div class="notification warning">Only public numbers are shown right now. For daily views, view percentage, top videos and revenue, connect the channel
+  <a href="/channels/{{ k.id }}/youtube/connect"><b>reconnect once</b></a> (pick the same Google account and approve the new permission).</div>
+{% elif r.analytics_error %}<div class="notification warning">{{ r.analytics_error }}</div>{% endif %}
+
+<div class="ist-cards">
+  <div class="ist-card live">
+    <span class="ist-label"><i class="live-point"></i>Today</span>
+    <b class="ist-value">{% if b and b.views is not none %}{{ b.views|short }}{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if b and b.views is not none %}{{ hour(b.baz) }} onwards: views · as of {{ hour(b.last) }} {% if b.subscriber_diff %} · <span class="{{ 'rise' if b.subscriber_diff > 0 else 'fall' }}">{{ '+' if b.subscriber_diff > 0 }}{{ b.subscriber_diff }} subscribers</span>{% endif %}{% else %}shown once the worker starts its hourly snapshots{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Subscribers</span>
+    <b class="ist-value">{% if o.subscriber_hidden %}hidden{% else %}{{ o.subscriber|whole }}{% endif %}</b>
+    <span class="ist-alt">{% set na = s.subscriber_net if s else (r.history_subscriber_28 if r.history_subscriber_28 is defined else none) %}{% if na is not none %}<span class="{{ 'rise' if na >= 0 else 'fall' }}">{{ '+' if na > 0 }}{{ na|whole }}</span> in the last 28 days{% else %}target: {{ ypp_subscriber|whole }} (YPP){% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Views · 28 days</span>
+    <b class="ist-value">{% if s %}{{ s.views|short }}{% elif r.history_views_28 is defined and r.history_views_28 is not none %}{{ r.history_views_28|short }}{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if s %}{{ percent(s.change) }} vs. the previous 28 days{% else %}total: {{ o.views|short }} · {{ o.video }} video{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">View percentage</span>
+    <b class="ist-value">{% if s.ratio is defined %}{{ '%.0f' % s.ratio }}<small>%</small>{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if s.duration is defined %}average per video {{ s.duration }} s watched{% else %}how much of a video is watched on average{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Watch time · 28 days</span>
+    <b class="ist-value">{% if s %}{{ s.hour|short }} <small>hours</small>{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if s %}{{ s.likes|short }} likes{% if s.comment is defined %} · {{ s.comment|short }} comments · {{ s.share|short }} shares{% endif %}{% else %}total views: {{ o.views|short }}{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Estimated revenue · 28 days</span>
+    <b class="ist-value">{% if s.revenue is defined and s.revenue is not none %}<small>$</small>{{ '%.2f' % s.revenue }}{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if s.rpm %}RPM: ${{ '%.3f' % s.rpm }} (per 1,000 views){% else %}Shown once in YPP{% endif %}</span>
+  </div>
+</div>
+
+{% if hourly %}
+<div class="card ist-chart">
+  <div class="ist-chart-head"><h2>Today, hour by hour</h2><span class="small muted">views per hour of the last 50 videos · hover for the number</span></div>
+  {{ hourly|safe }}
+</div>
+{% endif %}
+
+{% if chart %}
+<div class="card ist-chart">
+  <div class="ist-chart-head"><h2>Daily views</h2>
+    <span class="small muted"><i class="legend l-line"></i>views <i class="legend l-bar"></i>net subscribers · last 90 days{% if r.data_date %} · YouTube Analytics data through {{ day_name(r.data_date) }} {% endif %}</span></div>
+  {{ chart|safe }}
+</div>
+{% endif %}
+
+<div class="ist-two">
+  <div class="card">
+    <h2>Monetization goals</h2>
+    {% set pa = ((o.subscriber or 0) / ypp_subscriber * 100) %}
+    <div class="target">
+      <div class="target-head"><span>Subscribers</span><b>{{ o.subscriber|whole }} / {{ ypp_subscriber|whole }}</b></div>
+      <div class="threshold-bar large"><div style="width:{{ [pa, 100]|min }}%" class="{{ 'done' if pa >= 100 }}"></div></div>
+    </div>
+    {% if r.shorts_90 is defined %}{% set ps = (r.shorts_90 / threshold * 100) %}
+    <div class="target">
+      <div class="target-head"><span>Shorts views · last 90 days</span><b>{{ r.shorts_90|short }} / {{ threshold|short }}</b></div>
+      <div class="threshold-bar large"><div style="width:{{ [ps, 100]|min }}%" class="{{ 'done' if ps >= 100 }}"></div></div>
+      <p class="small muted">From 1 February 2027, Shorts ad revenue requires 10 million qualified Shorts views per channel in 90 days.
+        {% if r.shorts_90 < threshold %}That takes an average of <b>{{ (threshold / 90)|short }}</b> Shorts views per day; the channel currently gets an average of <b>{{ (r.shorts_90 / 90)|short }}</b> per day.{% endif %}
+        {% if not r.shorts_90_exact %}(All views were counted because YouTube didn't provide the Shorts breakdown.){% endif %}</p>
+    </div>
+    {% else %}
+    <p class="small muted">The analytics permission is required to see the Shorts threshold.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Where do viewers come from?</h2>
+    {% if r.traffic %}
+    <h3 class="ist-search">Traffic source</h3>
+    {% for t in r.traffic %}<div class="horizontal"><span>{{ t.name }}</span><div class="horizontal-bar"><div style="width:{{ t.share }}%"></div></div><b>{{ ('%.0f' % t.share) }}%</b></div>{% endfor %}
+    {% endif %}
+    {% if r.countries %}
+    <h3 class="ist-search">Country</h3>
+    {% for u in r.countries %}<div class="horizontal"><span>{{ u.name }}</span><div class="horizontal-bar"><div style="width:{{ u.share }}%"></div></div><b>{{ ('%.0f' % u.share) }}%</b></div>{% endfor %}
+    <p class="small muted">Revenue depends mostly on viewers' countries: views from the US or Germany earn several times more than views from lower-RPM countries.</p>
+    {% endif %}
+    {% if not r.traffic and not r.countries %}<p class="small muted">Shown once connected with the analytics permission.</p>{% endif %}
+  </div>
+</div>
+
+{% if r.best %}
+<div class="section-head"><h2>Most viewed videos · 28 days</h2></div>
+<div class="painting-kap">
+<table class="ist-painting">
+  <thead><tr><th>Video</th><th class="right">Views</th><th class="right" title="Average percentage of the video watched">View percentage</th><th class="right">Likes</th><th class="right" title="Subscribers from this video">Subscribers</th></tr></thead>
+  <tbody>
+  {% for v in r.best %}
+  <tr>
+    <td><a class="ist-video" href="https://youtube.com/shorts/{{ v.id }}" target="_blank" rel="noopener">
+      {% if v.image %}<img src="{{ v.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+      <span><b>{{ v.title or v.id }}</b><small class="muted">{{ date_short(v.publish) }}</small></span></a></td>
+    <td class="right"><b>{{ v.views|whole }}</b></td>
+    <td class="right">{{ '%.0f' % v.ratio }}%</td>
+    <td class="right">{{ v.likes|whole }}</td>
+    <td class="right">{{ '+' if v.subscriber > 0 }}{{ v.subscriber|whole }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if last %}
+<div class="section-head"><h2>Videos most recently uploaded by the system</h2><span class="small muted">current public numbers</span></div>
+<div class="painting-kap">
+<table class="ist-painting">
+  <thead><tr><th>Video</th><th>Published</th><th class="right">Views</th><th class="right" title="Views in the last 24 hours (from hourly snapshots)">Last 24 hours</th><th class="right">Likes</th><th class="right">Comments</th><th></th></tr></thead>
+  <tbody>
+  {% for v in last %}
+  <tr>
+    <td><a class="ist-video" href="https://youtube.com/shorts/{{ v.youtube_id }}" target="_blank" rel="noopener">
+      {% if v.image %}<img src="{{ v.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}<span><b>{{ v.title }}</b></span></a></td>
+    <td>{{ date_short(v.publish) }}</td>
+    <td class="right"><b>{{ v.views|whole }}</b></td>
+    <td class="right">{% set a = (b.video24 if b else {}).get(v.youtube_id) %}{% if a is not none %}<span class="rise">+{{ a|whole }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="right">{{ v.likes|whole }}</td>
+    <td class="right">{{ v.comment|whole }}</td>
+    <td class="right"><a class="btn small-btn" href="/videos/{{ v.video_id }}">Dashboard record</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

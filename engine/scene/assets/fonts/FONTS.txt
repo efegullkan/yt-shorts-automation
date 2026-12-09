@@ -1,0 +1,24 @@
+The fonts in this folder are distributed under the SIL Open Font License 1.1 (commercial use and embedding are allowed).
+
+Anton.ttf: Anton Regular — Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
+
+ArchivoBlack.ttf: Archivo Black Regular — Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+
+Bitter.ttf: Bitter Thin — Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
+
+DMSans.ttf: DM Sans 9pt Regular — Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
+
+Lora.ttf: Lora Regular — Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
+
+Montserrat.ttf: Montserrat Thin — Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
+
+Poppins-Bold.ttf: Poppins Bold — Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+  License: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
+
+The Inter Display fonts (../InterDisplay-*.otf) and Noto Color Emoji (../NotoColorEmoji.ttf) are also licensed under the SIL Open Font License 1.1.

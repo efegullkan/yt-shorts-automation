@@ -1,0 +1,43 @@
+{# Approve / reject form: used both in the approval queue and on the video page. #}
+{% macro approval_formu(v, back) %}
+<form method="post" action="/videos/{{ v.id }}/approve">
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="field">
+    <label>Title <span class="muted small" data-counter-for="title-{{ v.id }}"></span></label>
+    <input name="title" id="title-{{ v.id }}" maxlength="100" value="{{ v.title }}" required>
+  </div>
+  <div class="field">
+    <label>Description</label>
+    <textarea name="description" maxlength="5000">{{ v.description }}</textarea>
+  </div>
+  <div class="transaction">
+    <button class="btn green" title="Approve and schedule for the next free publish slot">✓ Approve and schedule</button>
+  </div>
+</form>
+<details class="red">
+  <summary>✕ Reject</summary>
+  <div class="card">
+    <form method="post" action="/videos/{{ v.id }}/reject">
+      <input type="hidden" name="back" value="{{ back }}">
+      <div class="two">
+        <div class="field">
+          <label>Reason</label>
+          <select name="reason" required>
+            <option value="">Choose…</option>
+            {% for k, name in REJECT_REASONS.items() %}<option value="{{ k }}">{{ name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Note (optional)</label>
+          <input name="not" maxlength="1000" placeholder="E.g. the music drowns out the voice">
+        </div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500">
+        <input type="checkbox" name="again" value="1" checked> Generate a replacement video for this channel
+      </label>
+      <div class="transaction"><button class="btn danger">Reject</button></div>
+      <p class="small muted">Reject reasons are saved; the AI uses them to improve the replacement video.</p>
+    </form>
+  </div>
+</details>
+{% endmacro %}

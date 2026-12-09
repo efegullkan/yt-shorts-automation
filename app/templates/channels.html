@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Channels{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Channels <span class="muted">({{ channels | length }})</span></h1>
+    <p class="muted" style="margin:2px 0 0">Each channel has its own language, design, voice and publish times.</p>
+  </div>
+  <a class="btn main" href="/channels/fresh">+ New channel</a>
+</div>
+{% if channels %}
+<div class="channel-grid">
+  {% for k in channels %}
+  {% set o = summary.get(k.id, {}) %}
+  <div class="channel-card" style="--kv: {{ k.accent_color }}">
+    <div class="kk-upper">
+      <span class="kk-color"></span>
+      <div class="kk-name">
+        <a href="/channels/{{ k.id }}"><b>{{ k.name }}</b></a>
+        <div class="small muted">{{ LANGS[k.lang] }} · {{ (BACKDROPS.get(k.backdrop, k.backdrop) or '').split(' — ')[0] }} design</div>
+      </div>
+      <span class="status d-{{ k.status }}">{{ CHANNEL_STATUSES[k.status] }}</span>
+    </div>
+    <div class="kk-numbers">
+      <a href="/approval"><b>{{ o.pending or 0 }}</b><span>awaiting approval</span></a>
+      <a href="/videos?channel={{ k.id }}&status=queued"><b>{{ o.in_progress or 0 }}</b><span>in progress</span></a>
+      <a href="/videos?channel={{ k.id }}"><b>{{ o.week or 0 }}</b><span>last 7 days</span></a>
+      <div><b>{{ o.cost | usd if o.cost else '$0' }}</b><span>total spend</span></div>
+    </div>
+    <div class="small muted kk-alt">Publishing: {{ k.publish_hours | join(", ") }} · per day {{ k.daily_video }} video</div>
+    <div class="kk-buttons">
+      {% if k.content_kind in PRODUCIBLE %}
+      <button class="btn main small-btn" onclick="generateDialog({{ k.id }}, {{ k.name | tojson | forceescape }})">Generate video…</button>
+      {% else %}<span class="small muted">{{ CONTENT_KINDS[k.content_kind] }} — coming soon</span>{% endif %}
+      <a class="btn small-btn" href="/videos?channel={{ k.id }}">Videos</a>
+      <a class="btn small-btn" href="/channels/{{ k.id }}">Settings</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<p class="small muted">"Daily production" only covers <b>Active</b> channels; <b>Test</b> channels get videos only when you generate them manually.</p>
+{% else %}
+<div class="card empty"><b>No channels yet</b><a href="/channels/fresh">Add your first channel</a></div>
+{% endif %}
+{% endblock %}

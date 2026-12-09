@@ -1,0 +1,18 @@
+{
+  "name": "Money Maps",
+  "lang": "en",
+  "content_kind": "script",
+  "status": "test",
+  "niche": "Economic history and how money works, explained as short stories with maps and moving charts: bubbles and crashes, hyperinflation, trade routes, why things cost what they cost.",
+  "style_guide": "AUDIENCE: adults interested in history and economics; explain every term with a concrete example.\n\nTONE: clear, slightly dramatic storyteller; never lecture.\n\nCONTENT RULES:\n- Tell ONE story per video: cause → mechanism → turning point → result.\n- Show events instead of cards: crowd_scene, handoff_chain, boom_bust, price_rise, purchasing_power, map_story, period_art.\n- Verify every figure (web search is on for this channel) and round it.\n\nENDING: what the story means today, in one sentence.\n\nAVOID: investment advice, political opinions, unsourced numbers.",
+  "brand_name": "Money Maps",
+  "accent_color": "#d4af37",
+  "source_note": "",
+  "publish_hours": "18:00",
+  "daily_video": 1,
+  "voice_id": "en-GB-RyanNeural",
+  "voice_speed": 1.05,
+  "target_duration": 60,
+  "backdrop": "lux",
+  "web_search": 1
+}

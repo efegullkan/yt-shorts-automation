@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Worker log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Worker log</h1>
+    <p>Every step the render worker takes. If something fails, the reason shows up here in red. The page refreshes itself.</p>
+  </div>
+</div>
+
+<div class="notification warning" id="off-warning" style="display:none">
+  The worker looks stopped but there are videos in the queue. Run <b>start.bat</b>again, or in the project folder run
+  <code>python manage.py worker</code>. If the window that opens shows an error, it also appears in the log below.
+</div>
+
+<div class="strip">
+  <div class="box"><b id="i-status" style="font-size:18px">…</b><span>Worker</span></div>
+  <div class="box"><b id="i-video" style="font-size:18px">—</b><span>Video being worked on</span></div>
+  <div class="box"><b id="i-stage" style="font-size:18px">—</b><span>Stage</span></div>
+  <div class="box"><b id="i-last" style="font-size:18px">—</b><span>Last heartbeat</span></div>
+</div>
+
+<div class="card" style="margin-bottom:8px">
+  <div class="small muted" style="margin-bottom:6px">Current step</div>
+  <div id="i-detail" style="font-weight:600">—</div>
+  <div class="bar" id="bar-kap" style="display:none"><div id="bar"></div></div>
+</div>
+
+<div class="two-column">
+  <div>
+    <h2>Videos in progress</h2>
+    <div class="painting-kap"><table><thead><tr><th>#</th><th>Channel</th><th>Status</th><th>Stage</th><th>Topic</th></tr></thead>
+      <tbody id="in_flight"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
+  </div>
+  <div>
+    <h2>Recent events</h2>
+    <div class="painting-kap"><table><thead><tr><th>Time</th><th>#</th><th>Event</th></tr></thead>
+      <tbody id="events"></tbody></table></div>
+  </div>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px">
+  <h2 style="margin:0">Worker log</h2>
+  <label class="small muted" style="display:flex;gap:6px;align-items:center;font-weight:500;margin:0">
+    <input type="checkbox" id="shift" checked> Scroll to bottom</label>
+</div>
+<div class="log" id="log">Loading…</div>
+{% endblock %}
+{% block betik %}
+<script>
+const STAGE = {{ STAGES | tojson }}, VD = {{ VIDEO_STATUSES | tojson }};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const age = sn => sn == null ? "never" : sn < 60 ? `${Math.round(sn)} s ago` : sn < 3600 ? `${Math.floor(sn / 60)} min ago` : `${Math.floor(sn / 3600)} h ago`;
+async function refresh() {
+  let d;
+  try { d = await (await fetch("/api/worker", { cache: "no-store" })).json(); } catch (e) { return; }
+  const i = d.workers.find(x => x.live) || d.workers[0];
+  const live = i && i.live;
+  const el = document.getElementById("i-status");
+  el.textContent = !i ? "Never ran" : !live ? "Stopped" : i.status === "running" ? "Running" : "Waiting";
+  el.style.color = live ? "var(--green)" : "var(--danger)";
+  document.getElementById("i-video").innerHTML = live && i.video_id ? `<a href="/videos/${i.video_id}">#${i.video_id}</a>` : "—";
+  document.getElementById("i-stage").textContent = live && i.stage ? (STAGE[i.stage] || i.stage) : "—";
+  document.getElementById("i-last").textContent = i ? age(i.age_sec) : "—";
+  document.getElementById("i-detail").textContent = i ? (live ? i.detail : "Worker stopped (last status: " + (i.detail || "—") + ")") : "The worker has never been started.";
+  const ilr = live && i.progress != null;
+  document.getElementById("bar-kap").style.display = ilr ? "block" : "none";
+  if (ilr) document.getElementById("bar").style.width = Math.round(i.progress * 100) + "%";
+  document.getElementById("off-warning").style.display = !live && d.in_flight.length ? "block" : "none";
+
+  document.getElementById("in_flight").innerHTML = d.in_flight.length ? d.in_flight.map(v =>
+    `<tr><td><a href="/videos/${v.id}">#${v.id}</a></td><td>${esc(v.channel)}</td>
+     <td><span class="status d-${v.status}">${esc(VD[v.status] || v.status)}</span></td>
+     <td>${esc(STAGE[v.stage] || v.stage || "—")}${v.attempt > 1 ? ` <span class="small muted">(attempt ${v.attempt})</span>` : ""}</td>
+     <td class="small">${esc(v.topic || "—")}</td></tr>`).join("") : `<tr><td colspan="5" class="muted">No videos queued or in production.</td></tr>`;
+  document.getElementById("events").innerHTML = d.events.map(o =>
+    `<tr><td class="small muted" style="white-space:nowrap">${esc(o.time)}</td><td><a href="/videos/${o.video_id}">#${o.video_id}</a></td>
+     <td class="small"><b>${esc(o.event)}</b> ${esc(o.description)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No events yet.</td></tr>`;
+
+  const log = document.getElementById("log");
+  log.innerHTML = d.log.length ? d.log.map(l => {
+    const m = l.match(/\s(INFO|WARNING|ERROR|CRITICAL)\s/);
+    return `<div class="${m ? m[1] : ""}">${esc(l)}</div>`;
+  }).join("") : "No logs yet. They will appear here once the worker runs with the new version.";
+  if (document.getElementById("shift").checked) log.scrollTop = log.scrollHeight;
+}
+refresh(); setInterval(refresh, 3000);
+</script>
+{% endblock %}

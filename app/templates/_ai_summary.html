@@ -1,0 +1,41 @@
+{# AI notes: editor warnings and the sources used (approval card and video page) #}
+{% set n = v.ai_notes or {} %}
+{% if n.get('warning') %}<div class="notification warning small">{{ n.warning }}</div>{% endif %}
+{% if n.get('quality') and not n.quality.passed %}
+<div class="notification warning small"><b>Automatic quality check: {{ n.quality.score }}/10 (threshold {{ n.quality.threshold }}).</b> Watch before publishing.
+  {% if n.quality.issues %}<ul style="margin:6px 0 0 18px;padding:0">{% for p in n.quality.issues[:5] %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% if n.get('editor') and not n.editor.passed %}
+<div class="notification warning small"><b>Editor score is below the threshold ({{ n.editor.threshold }}).</b> Watch carefully before publishing.
+  {% if n.editor.issues and not n.editor.fixed %}<ul style="margin:6px 0 0 18px;padding:0">{% for p in n.editor.issues[:4] %}<li>{% if p.scene %}Scene {{ p.scene }}: {% endif %}{{ p.problem }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% if n.get('narrative') and n.narrative.get('beats') %}
+{% set ROL = {'hook': 'Merak', 'context': 'Context', 'setup': 'Why it started', 'mechanism': 'How it works', 'example': 'Example',
+              'escalation': 'Escalation', 'climax': 'Doruk', 'turn': 'Turning point', 'consequence': 'Result', 'ending': 'Final'} %}
+<details style="margin:4px 0 8px">
+  <summary class="small" style="cursor:pointer;color:var(--blue)">Story outline: {{ n.narrative.question }}</summary>
+  {% if n.narrative.concepts %}<p class="small" style="margin:8px 0 4px"><b>Concepts explained:</b>
+    {% for c in n.narrative.concepts %}<br>· <b>{{ c.term }}</b>: {{ c.plain }} <span class="muted">({{ c.example }})</span>{% endfor %}</p>{% endif %}
+  <ol style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.6">
+    {% for b in n.narrative.beats %}<li><b>{{ ROL.get(b.role, b.role) }}:</b> {{ b.says }}</li>{% endfor %}
+  </ol>
+</details>
+{% endif %}
+{% if n.get('facts') %}
+<details style="margin:4px 0 12px">
+  <summary class="small" style="cursor:pointer;color:var(--blue)">Sources and verified facts ({{ n.facts | length }})</summary>
+  <table style="margin-top:8px;font-size:13px">
+    <thead><tr><th>#</th><th>Fact</th><th>Source</th><th>Confidence</th></tr></thead>
+    <tbody>
+    {% for f in n.facts %}
+      <tr><td>{{ f.id }}</td><td>{{ f.claim }}</td>
+        <td>{% if f.source_url and f.source_url.startswith('http') %}<a href="{{ f.source_url }}" target="_blank" rel="noopener">{{ f.source_name }}</a>{% else %}{{ f.source_name }}{% endif %}</td>
+        <td><span class="status {{ 'd-approved' if f.confidence == 'high' else ('d-rejected' if f.confidence == 'medium' else 'd-error') }}">{{ {'high': 'high', 'medium': 'middle', 'low': 'low'}[f.confidence] }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if n.get('warnings') %}<p class="small muted" style="margin-top:6px">Fact-checker notes: {{ n.warnings | join(' · ') }}</p>{% endif %}
+</details>
+{% endif %}

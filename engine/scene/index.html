@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>YT Shorts Automation scene engine</title>
+<style>
+  @font-face { font-family: "InterD"; src: url("assets/InterDisplay-Black.otf"); font-weight: 900; }
+  @font-face { font-family: "InterD"; src: url("assets/InterDisplay-Bold.otf"); font-weight: 700; }
+  @font-face { font-family: "InterD"; src: url("assets/InterDisplay-SemiBold.otf"); font-weight: 600; }
+  @font-face { font-family: "EmojiF"; src: url("assets/NotoColorEmoji.ttf"); }
+  @font-face { font-family: "Anton"; src: url("assets/fonts/Anton.ttf"); font-weight: 400; }
+  @font-face { font-family: "ArchivoBlack"; src: url("assets/fonts/ArchivoBlack.ttf"); font-weight: 400; }
+  @font-face { font-family: "Bitter"; src: url("assets/fonts/Bitter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "DMSans"; src: url("assets/fonts/DMSans.ttf"); font-weight: 100 1000; }
+  @font-face { font-family: "Montserrat"; src: url("assets/fonts/Montserrat.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Lora"; src: url("assets/fonts/Lora.ttf"); font-weight: 400 700; }
+  @font-face { font-family: "Poppins"; src: url("assets/fonts/Poppins-Bold.ttf"); font-weight: 400 900; }
+  html, body { margin: 0; background: #090c1c; overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #090c1c;
+           font-family: var(--f-body), "InterD", "EmojiF", "Segoe UI", Arial, sans-serif; font-synthesis: none;
+           color: var(--text); }
+  /* title class: the theme's heading font (overrides inline styles) */
+  .head { font-family: var(--f-title), "InterD", "EmojiF", sans-serif !important; font-weight: var(--title-weight) !important;
+         letter-spacing: var(--title-interval) !important; text-transform: var(--title-letter); }
+  .body { font-family: var(--f-body), "InterD", "EmojiF", sans-serif; }
+  .layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .abs { position: absolute; left: 0; top: 0; }
+  .txt { white-space: nowrap; font-weight: 900; color: #fff; line-height: 1.05; letter-spacing: -0.005em; }
+  .scene { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; display: none;
+           transform-origin: 540px 760px; }
+  .planet { position: absolute; left: 0; top: 0; border-radius: 50%; overflow: hidden; }
+  .planet .tex, .planet .cl { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+           background-repeat: repeat-x; background-size: auto 100%; }
+  .planet .sh { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; }
+  .pill { position: absolute; left: 0; top: 0; border-radius: 999px; display: flex; align-items: center;
+          justify-content: center; white-space: nowrap; font-weight: 900; }
+  #bgcanvas { position: absolute; left: 0; top: 0; }
+  #nebula { background:
+      radial-gradient(ellipse 70% 45% at 50% 36%, rgba(76, 52, 160, 0.42), rgba(76, 52, 160, 0) 70%),
+      radial-gradient(ellipse 60% 35% at 20% 80%, rgba(30, 80, 160, 0.20), rgba(30, 80, 160, 0) 70%),
+      radial-gradient(ellipse 50% 30% at 85% 15%, rgba(160, 60, 140, 0.16), rgba(160, 60, 140, 0) 70%); }
+  #vignette { background: radial-gradient(ellipse 85% 70% at 50% 50%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.45) 100%);
+              opacity: var(--vignette); }
+  /* subtitle styles */
+  .cap-word { display: inline-block; margin: 0 0.14em; color: #fff; line-height: 1.15; }
+  .cap-outline .cap-word { -webkit-text-stroke: 14px #000; paint-order: stroke fill; text-shadow: 0 8px 22px rgba(0,0,0,0.55); }
+  .cap-box .cap-word { -webkit-text-stroke: 12px #000; paint-order: stroke fill; padding: 0 0.16em; border-radius: 0.18em; }
+  .cap-box .cap-word.on { -webkit-text-stroke: 0; color: var(--accent-over) !important; background: var(--accent);
+                           box-shadow: 0 8px 0 rgba(0,0,0,.35); }
+  .cap-card_inner { display: inline-block; padding: 0.16em 0.45em 0.2em; border-radius: 0.5em; background: var(--subtitle-background);
+              border: var(--subtitle-edge); box-shadow: var(--subtitle-shadow); }
+  .cap-card_inner .cap-word { color: var(--subtitle-text); margin: 0 0.1em; }
+  .cap-light .cap-word.on { background: linear-gradient(transparent 50%, var(--accent) 50%, var(--accent) 92%, transparent 92%); }
+  .cap-plain .cap-word { text-shadow: 0 4px 24px rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,.9); font-weight: 600 !important;
+                        letter-spacing: 0.01em; }
+  .cap-plain .cap-word.on { background: linear-gradient(var(--accent), var(--accent)) no-repeat 50% 100% / 100% 0.09em; }
+  #progress { position: absolute; left: 0; top: 0; height: 12px; width: 1080px; transform-origin: 0 50%;
+              background: var(--accent); box-shadow: 0 0 18px var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="bg"><canvas id="bgcanvas" width="1080" height="2400"></canvas></div>
+  <div class="layer" id="nebula"></div>
+  <div class="layer" id="twinkle"></div>
+  <div class="layer" id="scenes"></div>
+  <div class="layer" id="vignette"></div>
+  <div class="layer" id="hud"></div>
+  <div id="progress"></div>
+</div>
+<script src="themes.js"></script>
+<script src="engine.js"></script>
+<script src="templates.js"></script>
+<script src="drawing.js"></script>
+<script src="infographic.js"></script>
+<script src="documentary.js"></script>
+<script src="football.js"></script>
+<script src="map.js"></script>
+<script src="file.js"></script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New channel' if fresh else k.name }}{% endblock %}
+{% macro error(name) %}{% if errors.get(name) %}<div class="error">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+{% block content %}
+<p style="margin:0 0 8px"><a href="/channels" class="small">← Channels</a></p>
+<div class="page-head">
+  <div>
+    <h1>{{ 'New channel' if fresh else k.name }}</h1>
+    <p>{{ 'The channel topic, look, voice and publishing schedule.' if fresh else 'Change the settings and save; new videos are produced with these settings.' }}</p>
+  </div>
+  {% if not fresh %}
+  <button class="btn main" {{ 'disabled' if k.content_kind not in PRODUCIBLE }} onclick="generateDialog({{ k.id }}, {{ k.name | tojson | forceescape }})">Generate video…</button>
+  {% endif %}
+</div>
+{% if errors %}<div class="notification warning">Some fields in the form need fixing.</div>{% endif %}
+
+
+<form method="post" class="card">
+  <div class="three">
+    <div class="field">
+      <label>Channel name</label>
+      <input name="name" value="{{ k.name or '' }}" required maxlength="60">
+      {{ error('name') }}
+    </div>
+    <div class="field">
+      <label>Language</label>
+      <select name="lang" id="lang-sec">{% for code, name in LANGS.items() %}<option value="{{ code }}" {{ 'selected' if k.lang == code }}>{{ name }}</option>{% endfor %}</select>
+      {{ error('lang') }}
+    </div>
+    <div class="field">
+      <label>Content type</label>
+      <select name="content_kind">
+        {% for code, name in CONTENT_KINDS.items() %}
+        <option value="{{ code }}" {{ 'selected' if k.content_kind == code }}>{{ name }}{{ '' if code in PRODUCIBLE else ' (coming soon)' }}</option>
+        {% endfor %}
+      </select>
+      {{ error('content_kind') }}
+    </div>
+  </div>
+  <div class="field">
+    <label>Niche</label>
+    <input name="niche" value="{{ k.niche or '' }}" maxlength="500" placeholder="E.g. Short videos explaining the planets with visual comparisons">
+    <div class="hint">Describe in one sentence what the channel is about. The AI picks topics based on this.</div>
+  </div>
+  <div class="field">
+    <label>Style guide</label>
+    <textarea name="style_guide" maxlength="7000" placeholder="Tone, sentence length, form of address, things to avoid...">{{ k.style_guide or '' }}</textarea>
+    <div class="hint">The AI that writes the script follows these instructions: target audience, tone, topics to avoid.</div>
+  </div>
+  <div class="three">
+    <div class="field">
+      <label>Brand name in the video</label>
+      <input name="brand_name" value="{{ k.brand_name or '' }}" maxlength="40" placeholder="If empty, the channel name is used">
+    </div>
+    <div class="field">
+      <label>Accent color</label>
+      <div style="display:flex;gap:10px;align-items:center">
+        <input type="color" id="color-picker" value="{{ k.accent_color or '#ffd24a' }}">
+        <input name="accent_color" id="color" value="{{ k.accent_color or '#ffd24a' }}" maxlength="7" style="width:120px">
+      </div>
+      {{ error('accent_color') }}
+    </div>
+    <div class="field">
+      <label>Source note</label>
+      <input name="source_note" value="{{ k.source_note or '' }}" maxlength="60" placeholder="Source: NASA">
+      <div class="hint">Shown in small print at the bottom of the video.</div>
+    </div>
+  </div>
+  <div class="three">
+    <div class="field">
+      <label>Publish times (local time)</label>
+      <input name="publish_hours" value="{{ k.publish_hours or '' }}" placeholder="12:30, 19:00">
+      <div class="hint">Separate with commas. Approved videos are scheduled for the next free slot.</div>
+      {{ error('publish_hours') }}
+    </div>
+    <div class="field">
+      <label>Videos per day</label>
+      <input type="number" name="daily_video" min="0" max="20" value="{{ k.daily_video }}">
+      {{ error('daily_video') }}
+    </div>
+    <div class="field">
+      <label>Status</label>
+      <select name="status">{% for code, name in CHANNEL_STATUSES.items() %}<option value="{{ code }}" {{ 'selected' if k.status == code }}>{{ name }}</option>{% endfor %}</select>
+      <div class="hint">Test: manual production only. Active: included in daily production.</div>
+    </div>
+  </div>
+  <h2>Voice and look</h2>
+  <div class="three">
+    <div class="field">
+      <label for="audio-sec">Voice</label>
+      <div class="audio-sec">
+        <select name="voice_id" id="audio-sec" data-selected="{{ k.voice_id or '' }}"><option value="{{ k.voice_id or '' }}">Loading voices…</option></select>
+        <button type="button" class="btn" id="audio-listen" title="Read a sample sentence with the selected voice">▶ Listen</button>
+      </div>
+      <div class="hint" id="audio-info">The list changes if you change the channel language.</div>
+      {{ error('voice_id') }}
+    </div>
+    <div class="field">
+      <label>Speaking rate</label>
+      <input type="number" step="0.05" min="0.7" max="1.2" name="voice_speed" value="{{ k.voice_speed or 1.0 }}">
+      <div class="hint">1.0 is normal. For Shorts 1.05-1.1 usually flows better.</div>
+      {{ error('voice_speed') }}
+    </div>
+    <div class="field">
+      <label>Target video length (s)</label>
+      <input type="number" min="20" max="90" name="target_duration" value="{{ k.target_duration or 50 }}">
+      {{ error('target_duration') }}
+    </div>
+  </div>
+  <div class="field">
+    <label for="foreign-sec">Voice for foreign words</label>
+    <div class="audio-sec" style="max-width:640px">
+      <select name="foreign_voice" id="foreign-sec" data-selected="{{ k.foreign_voice or '' }}"><option value="{{ k.foreign_voice or '' }}">Loading voices…</option></select>
+      <button type="button" class="btn" id="foreign-listen" title="Read a sample sentence in its own language with the selected voice">▶ Listen</button>
+    </div>
+    <div class="hint">For language-teaching channels: foreign words in the narration (e.g. German phrases) are read by this native voice,
+      the rest by the channel voice. If you don't need it, leave it on "Don't use".</div>
+    {{ error('foreign_voice') }}
+  </div>
+  <div class="two">
+    <div class="field">
+      <label>Design (the channel's visual identity)</label>
+      <select name="backdrop">{% for code, name in BACKDROPS.items() %}<option value="{{ code }}" {{ 'selected' if k.backdrop == code }}>{{ name }}</option>{% endfor %}</select>
+      {{ error('backdrop') }}
+    </div>
+    <div class="field">
+      <label>Web search during research</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:10px">
+        <input type="checkbox" name="web_search" value="1" {{ 'checked' if k.web_search in (1, '1', True, 'on') }}>
+        Verify facts online (1 search per video, ~$0.01)
+      </label>
+      <div class="hint">Can be on for news and statistics channels, off for language teaching.</div>
+    </div>
+  </div>
+  <h2>Publishing to YouTube</h2>
+  <div class="three">
+    <div class="field">
+      <label>Auto-approval</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:10px">
+        <input type="checkbox" name="auto_approval" value="1" {{ 'checked' if k.auto_approval in (1, '1', True, 'on') }}>
+        Schedule videos that pass the quality check without waiting for approval
+      </label>
+      <div class="hint">Videos that don't pass still wait in the Approval queue.</div>
+    </div>
+    <div class="field">
+      <label>YouTube category</label>
+      <select name="yt_category">{% for code, name in YT_CATEGORIES.items() %}<option value="{{ code }}" {{ 'selected' if (k.yt_category or '27') == code }}>{{ name }}</option>{% endfor %}</select>
+      {{ error('yt_category') }}
+    </div>
+    <div class="field">
+      <label>Synthetic content disclosure</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:10px">
+        <input type="checkbox" name="synthetic_disclosure" value="1" {{ 'checked' if k.synthetic_disclosure in (1, '1', True, 'on') }}>
+        Mark as "Altered or synthetic content"
+      </label>
+      <div class="hint">Turn on if you use realistic-looking synthetic images/audio. Usually not needed for drawings, infographics and a narrator voice.</div>
+    </div>
+  </div>
+  <button class="btn main">{{ 'Add channel' if fresh else 'Save' }}</button>
+</form>
+
+{% if not fresh %}
+<h2>YouTube connection</h2>
+<div class="card">
+  {% if not yt.client %}
+    <p style="margin:0">First, complete the <a href="/youtube">YouTube setup</a> once (Google Cloud client file).</p>
+  {% elif yt.connected and not yt.dropped %}
+    <p style="margin:0 0 10px">Connected channel: <b>{{ yt.name }}</b> <a class="small" href="https://www.youtube.com/channel/{{ yt.id }}" target="_blank" rel="noopener">Open on YouTube</a></p>
+    <p class="small muted" style="margin:0 0 10px">Approved videos are uploaded to this channel and scheduled for the publish time; YouTube publishes them itself at that time.</p>
+    <button class="btn" onclick="transaction('/channels/{{ k.id }}/youtube/remove', {}, 'Remove the YouTube connection? New videos will not be uploaded.')">Remove connection</button>
+  {% else %}
+    {% if yt.dropped %}<div class="notification warning small">The connection has expired or the permission was revoked. Reconnect.</div>{% endif %}
+    <p style="margin:0 0 10px">Connect this channel to your YouTube account. Google's own page opens; your password is never entered into this program.</p>
+    <a class="btn main" href="/channels/{{ k.id }}/youtube/connect">Connect to YouTube</a>
+    {% if not local %}<p class="small muted" style="margin:10px 0 0">The dashboard is running on a server: after returning from Google you'll be asked to paste the address of the page that doesn't open.</p>{% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+{% if not fresh %}
+<div class="section-head"><h2>Latest videos</h2><a class="small" href="/videos?channel={{ k.id }}">See all</a></div>
+{% if videos %}
+<table>
+  <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Created</th><th>Scheduled publish</th></tr></thead>
+  <tbody>
+  {% for v in videos %}
+  <tr>
+    <td><a href="/videos/{{ v.id }}">#{{ v.id }}</a></td>
+    <td>{{ v.title or '—' }}</td>
+    <td><span class="status d-{{ v.status }}">{{ VIDEO_STATUSES[v.status] }}</span>{% if v.youtube_id %} <a class="small" href="https://youtube.com/shorts/{{ v.youtube_id }}" target="_blank" rel="noopener">YouTube</a>{% endif %}</td>
+    <td>{{ v.created_at | date }}</td>
+    <td>{{ v.scheduled_publish | date }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No videos for this channel yet.</p>{% endif %}
+
+<h2>Delete channel</h2>
+<div class="card">
+  <p style="margin:0 0 10px">The channel, all of its videos on the dashboard and its topic pool are permanently deleted; this cannot be undone.
+    Videos already uploaded to YouTube stay on YouTube (you can delete them in YouTube Studio).</p>
+  <button class="btn" style="border-color:#c0392b;color:#c0392b"
+    onclick="const a = prompt('This channel will be permanently deleted. To confirm, type the channel name exactly: ' + {{ k.name | tojson | forceescape }}); if (a !== null) transaction('/channels/{{ k.id }}/delete', {approval: a}, null, '/channels')">Delete channel…</button>
+</div>
+
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+// ---- voice pickers: the provider's voices are listed by language, "Listen" reads the sample sentence
+const pickLang = document.getElementById("lang-sec");
+const PROVIDER_NAME = { edge: "Microsoft Edge voices (free)", google: "Google Chirp 3 HD", elevenlabs: "ElevenLabs" };
+let calan = null, calanBtn = null;
+function stop() { if (calan) { calan.pause(); calan = null; } if (calanBtn) { calanBtn.textContent = "▶ Listen"; calanBtn = null; } }
+async function uploadList(sec, foreign, info) {
+  const selected = sec.value || sec.dataset.selected;
+  sec.disabled = true;
+  try {
+    const d = await (await fetch(`/api/voices?lang=${pickLang.value}${foreign ? "&foreign=1" : ""}`)).json();
+    sec.innerHTML = "";
+    sec.add(new Option(foreign ? "Don't use (the channel voice reads everything)" : "Default voice of the channel language", ""));
+    const groups = {};
+    for (const v of d.voices) {
+      if (!groups[v.group]) { groups[v.group] = document.createElement("optgroup"); groups[v.group].label = v.group; sec.add(groups[v.group]); }
+      groups[v.group].appendChild(new Option(v.name, v.id));
+    }
+    if (selected && !d.voices.some(v => v.id === selected)) {
+      const og = document.createElement("optgroup"); og.label = "Currently saved (not in this list)";
+      og.appendChild(new Option(selected, selected)); sec.add(og);
+    }
+    sec.value = selected || "";
+    if (info) info.textContent = `${PROVIDER_NAME[d.provider] || d.provider} · ${d.voices.length} voices. The list changes if you change the channel language.`;
+  } catch (e) { if (info) info.textContent = "Could not get the voice list; is the dashboard running?"; }
+  sec.disabled = false;
+}
+function connectListen(btn, sec, foreign) {
+  btn.addEventListener("click", async () => {
+    if (calanBtn === btn) { stop(); return; }
+    stop();
+    if (foreign && !sec.value) { toast("Pick a voice first.", false); return; }
+    btn.disabled = true; btn.textContent = "Preparing…";
+    try {
+      const lang = foreign ? sec.value.slice(0, 2) : pickLang.value;
+      const r = await fetch(`/api/audio-listen?audio=${encodeURIComponent(sec.value)}&lang=${lang}`);
+      if (!r.ok) throw new Error(await r.text());
+      calan = new Audio(URL.createObjectURL(await r.blob())); calanBtn = btn;
+      calan.onended = stop;
+      await calan.play();
+      btn.textContent = "■ Stop";
+    } catch (e) { toast(String(e.message || e).slice(0, 200), false); btn.textContent = "▶ Listen"; }
+    btn.disabled = false;
+  });
+}
+const pickAudio = document.getElementById("audio-sec"), pickForeign = document.getElementById("foreign-sec");
+connectListen(document.getElementById("audio-listen"), pickAudio, false);
+connectListen(document.getElementById("foreign-listen"), pickForeign, true);
+function uploadHepsini() { uploadList(pickAudio, false, document.getElementById("audio-info")); uploadList(pickForeign, true, null); }
+pickLang.addEventListener("change", uploadHepsini);
+uploadHepsini();
+
+const s = document.getElementById("color-picker"), m = document.getElementById("color");
+s.addEventListener("input", () => m.value = s.value);
+m.addEventListener("input", () => { if (/^#[0-9a-fA-F]{6}$/.test(m.value)) s.value = m.value; });
+</script>
+{% endblock %}

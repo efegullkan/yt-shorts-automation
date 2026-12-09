@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Watch production, generate videos for channels, send finished ones to approval.</p>
+  </div>
+</div>
+<div class="dashboard-upper">
+  <!-- what is being produced right now -->
+  <section class="card now-card" id="now">
+    <div class="now-head">
+      <h2><span class="point n-{{ worker.status }}" id="s-point"></span>Production</h2>
+      <span class="status" id="s-status">…</span>
+    </div>
+    <div id="s-content"><div class="muted">Loading…</div></div>
+  </section>
+
+  <!-- numbers -->
+  <section class="numbers">
+    <a class="number" href="/approval"><b id="k-approval">{{ ist.approval_pending }}</b><span>Awaiting approval</span></a>
+    <a class="number" href="/videos?status=queued"><b id="k-queue">{{ ist.queued + ist.generating }}</b><span>In queue</span></a>
+    <a class="number" href="/videos"><b id="k-today">{{ ist.today_produced }}</b><span>Produced today</span></a>
+    <a class="number" href="/videos?status=error"><b id="k-error" class="{{ 'danger' if ist.error }}">{{ ist.error }}</b><span>Failed</span></a>
+    <div class="number"><b id="k-ay">{{ cost.bu_ay | usd }}</b><span>Spend this month</span></div>
+    <div class="number"><b id="k-ort">{{ cost.video_ort | usd if cost.video_ort is not none else '—' }}</b><span>Avg. per video</span></div>
+  </section>
+</div>
+
+<!-- quick production -->
+<section>
+  <div class="section-head">
+    <h2>Quick generate</h2>
+    <a class="small" href="/channels/fresh">+ New channel</a>
+  </div>
+  {% if channels %}
+  <div class="fast">
+    {% for k in channels %}
+    <div class="fast-channel">
+      <span class="color-point" style="background:{{ k.accent_color }}"></span>
+      <a href="/channels/{{ k.id }}" class="name">{{ k.name }}</a>
+      <span class="status d-{{ k.status }}">{{ CHANNEL_STATUSES[k.status] }}</span>
+      {% if k.content_kind in PRODUCIBLE %}
+      <span class="buttons">
+        <button class="btn small-btn" onclick="generate({{ k.id }}, 1)" title="Let the AI pick the topic">+1</button>
+        <button class="btn main small-btn" onclick="generateDialog({{ k.id }}, {{ k.name | tojson | forceescape }}, () => refresh())">Generate with a request…</button>
+      </span>
+      {% else %}<span class="small muted">coming soon</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty"><b>No channels yet</b><a href="/channels/fresh">Add your first channel</a></div>
+  {% endif %}
+</section>
+
+<div class="two-column" style="margin-top:6px">
+  <section>
+    <div class="section-head"><h2>Queue</h2><a class="small" href="/videos?status=queued">See all</a></div>
+    <div class="list" id="queue"></div>
+  </section>
+  <section>
+    <div class="section-head"><h2>Ready for approval</h2><a class="small" href="/approval">Open the approval screen</a></div>
+    <div class="covers" id="ready"></div>
+  </section>
+</div>
+
+<section>
+  <div class="section-head"><h2>Recent events</h2><a class="small" href="/live">Open the worker log</a></div>
+  <div class="list" id="events"></div>
+</section>
+{% endblock %}
+
+{% block betik %}
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const usd = v => v == null ? "—" : (v < 0.01 ? "$" + v.toFixed(4) : "$" + v.toFixed(3));
+const EVENT = { created: "queued", production_started: "production started", stage: "stage", script_ready: "script ready",
+  production_finished: "ready", production_error: "error", approved: "approved", rejected: "rejected", cancel: "cancelled",
+  cancel_requested: "cancel requested", ai: "AI", repeat_queued: "queued again", recovered: "recovered" };
+const STEPS = [["script", "Script"], ["audio", "Audio"], ["visual", "Visuals"], ["render", "Render"]];
+
+function generate(kid, count) { transaction(`/channels/${kid}/generate`, { count }, null, () => refresh()); }
+function cancel(id) { transaction(`/videos/${id}/cancel`, {}, `Cancel #${id}?`, () => refresh()); }
+
+function drawNow(d) {
+  const i = d.worker, box = document.getElementById("s-content"), dur = document.getElementById("s-status");
+  document.getElementById("s-point").className = "dot n-" + (!i || !i.live ? "off" : i.status);
+  if (!i || !i.live) {
+    dur.className = "status d-error"; dur.textContent = "Worker stopped";
+    box.innerHTML = `<div class="now-empty"><b>Production stopped.</b> Run <code>start.bat</code>in the project folder.
+      ${d.in_progress.length ? `<br><span class="muted">${d.in_progress.length} videos waiting.</span>` : ""}</div>`;
+    return;
+  }
+  if (i.status !== "running" || !i.video_id) {
+    dur.className = "status d-approved"; dur.textContent = "Ready, waiting for work";
+    box.innerHTML = `<div class="now-empty">The queue is empty. Generate a video for a channel below or
+      <a href="#" onclick="transaction('/daily-generate');return false">start daily production</a>.</div>`;
+    return;
+  }
+  const v = d.in_progress.find(x => x.id === i.video_id) || { id: i.video_id, channel: "", topic: "" };
+  const ai = STEPS.findIndex(a => a[0] === i.stage);
+  dur.className = "status d-generating"; dur.textContent = "Producing";
+  const percent = i.progress != null ? Math.round(i.progress * 100) : null;
+  box.innerHTML = `
+    <div class="now-video">
+      <div>
+        <a href="/videos/${v.id}" class="large">#${v.id}</a>
+        <span class="color-point" style="background:${esc(v.color)}"></span><b>${esc(v.channel)}</b>
+        <div class="topic">${esc(v.topic) || '<span class="muted">picking a topic…</span>'}</div>
+      </div>
+      ${v.cancel_requested ? '<span class="status d-rejected">cancelling…</span>'
+        : `<button class="btn danger" onclick="cancel(${v.id})">■ Cancel</button>`}
+    </div>
+    <div class="steps">${STEPS.map(([k, name], n) =>
+      `<div class="step ${n < ai ? "finished" : n === ai ? "now" : ""}"><span>${n < ai ? "✓" : n + 1}</span>${name}</div>`).join('<div class="step-line"></div>')}</div>
+    <div class="bar"><div style="width:${percent ?? (ai >= 0 ? 8 + ai * 30 : 4)}%" class="${percent == null ? "flowing" : ""}"></div></div>
+    <div class="small muted" style="margin-top:6px">${esc(i.detail)}${percent != null ? ` · %${percent}` : ""}</div>`;
+}
+
+function drawQueue(d) {
+  const el = document.getElementById("queue");
+  el.innerHTML = d.in_progress.length ? d.in_progress.map(v => `
+    <div class="line">
+      <a href="/videos/${v.id}">#${v.id}</a>
+      <span class="color-point" style="background:${esc(v.color)}"></span>
+      <span class="wide">${esc(v.channel)}${v.topic ? ` <span class="muted">· ${esc(v.topic)}</span>` : (v.request ? ` <span class="muted">· request: ${esc(v.request)}</span>` : "")}</span>
+      <span class="status d-${v.status}">${v.status === "generating" ? (STAGE_NAME[v.stage] || "Generating") : "Queued"}</span>
+      ${v.cancel_requested ? '<span class="small muted">cancelling</span>'
+        : `<button class="icon-btn" title="Cancel" onclick="cancel(${v.id})">✕</button>`}
+    </div>`).join("") : '<div class="line muted">No videos in the queue.</div>';
+}
+
+function drawReady(d) {
+  const el = document.getElementById("ready");
+  el.innerHTML = d.ready.length ? d.ready.map(v => `
+    <a class="cover" href="/approval#v${v.id}" title="${esc(v.title)}">
+      ${v.cover ? `<img src="${v.cover}" loading="lazy">` : '<div class="cover-none">▶</div>'}
+      <span class="cover-alt"><b>#${v.id}</b> ${esc(v.channel)}${v.editor ? ` · ${v.editor}/10` : ""}</span>
+    </a>`).join("") : '<div class="muted small">No videos awaiting approval.</div>';
+}
+
+function drawEvent(d) {
+  document.getElementById("events").innerHTML = d.events.map(o => `
+    <div class="line">
+      <span class="small muted time">${esc(o.time)}</span>
+      <a href="/videos/${o.video_id}">#${o.video_id}</a>
+      <span class="wide"><b>${esc(EVENT[o.event] || o.event)}</b> <span class="muted">${esc(o.description)}</span></span>
+    </div>`).join("") || '<div class="line muted">No events yet.</div>';
+}
+
+async function refresh() {
+  try {
+    const d = await (await fetch("/api/dashboard", { cache: "no-store" })).json();
+    drawNow(d); drawQueue(d); drawReady(d); drawEvent(d);
+    document.getElementById("k-approval").textContent = d.ist.approval_pending;
+    document.getElementById("k-queue").textContent = d.ist.queued + d.ist.generating;
+    document.getElementById("k-today").textContent = d.ist.today_produced;
+    const h = document.getElementById("k-error"); h.textContent = d.ist.error; h.className = d.ist.error ? "danger" : "";
+    document.getElementById("k-ay").textContent = usd(d.cost.bu_ay);
+    document.getElementById("k-ort").textContent = usd(d.cost.video_ort);
+    const r = document.getElementById("badge-approval"); if (r) r.textContent = d.ist.approval_pending;
+  } catch (e) { /* silent */ }
+}
+window.STATUS_CHANGED = () => refresh();     // the dashboard refreshes itself, no need for a refresh button
+refresh(); setInterval(refresh, 2500);
+</script>
+{% endblock %}

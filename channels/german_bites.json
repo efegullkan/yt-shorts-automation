@@ -1,0 +1,19 @@
+{
+  "name": "German Bites",
+  "lang": "en",
+  "content_kind": "script",
+  "status": "test",
+  "niche": "Bite-sized German lessons for English speakers: one everyday word or phrase per video, with its meaning, a real-life situation, pronunciation and a cultural note.",
+  "style_guide": "AUDIENCE: beginner and intermediate learners of German whose first language is English.\n\nTONE: friendly teacher, light humour, slow and clear.\n\nCONTENT RULES:\n- One word or phrase per video. Say the German phrase, explain it in English, then show it in a short everyday situation.\n- Mark German words in the narration with [[double brackets]] so the native German voice reads them.\n- Use the paper design: text cards are fine here, but keep at least two animated scenes.\n\nENDING: ask the viewer to use the phrase in a comment.\n\nAVOID: grammar jargon, long word lists, slang that could offend.",
+  "brand_name": "German Bites",
+  "accent_color": "#e63946",
+  "source_note": "",
+  "publish_hours": "09:00, 17:30",
+  "daily_video": 1,
+  "voice_id": "en-US-AvaMultilingualNeural",
+  "foreign_voice": "de-DE-ConradNeural",
+  "voice_speed": 0.95,
+  "target_duration": 45,
+  "backdrop": "paper",
+  "web_search": 0
+}

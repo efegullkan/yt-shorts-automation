@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "_video_transaction.html" import approval_formu %}
+{% block title %}Video #{{ v.id }}{% endblock %}
+{% block content %}
+<p><a href="/videos" class="small">← Videos</a></p>
+<div class="video-head">
+  <div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <h1>Video #{{ v.id }}</h1>
+      <span class="status d-{{ v.status }}">{{ VIDEO_STATUSES[v.status] }}</span>
+      {% if v.status == 'generating' and v.stage %}<span class="label">{{ STAGES.get(v.stage, v.stage) }}…</span>{% endif %}
+      {% if v.cancel_requested %}<span class="status d-rejected">cancelling…</span>{% endif %}
+    </div>
+    <p class="muted" style="margin:4px 0 0"><a href="/channels/{{ v.channel_id }}">{{ v.channel_name }}</a> · {{ LANGS[v.lang] }}{% if v.topic %} · {{ v.topic }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if v.status == 'approval_pending' %}<a class="btn green" href="#approval">✓ Approve / reject</a>{% endif %}
+    {% if v.status in ('queued', 'generating') and not v.cancel_requested %}
+      <button class="btn danger" onclick="transaction('/videos/{{ v.id }}/cancel', {}, 'Cancel production of this video?')">■ Cancel</button>{% endif %}
+    {% if v.status in ('error', 'cancel') %}
+      <button class="btn" onclick="transaction('/videos/{{ v.id }}/repeat')">↻ Queue again</button>
+      <button class="btn" onclick="transaction('/videos/{{ v.id }}/repeat', {reset: 1})" title="The AI rewrites the script from scratch">✎ Rewrite the script</button>{% endif %}
+    {% if v.file %}<a class="btn" href="/media/{{ v.file }}?download=1">⤓ Download</a>{% endif %}
+    {% if v.status != 'generating' %}
+      <button class="btn danger" onclick="transaction('/videos/{{ v.id }}/delete', {}, 'Permanently delete the video and its file?', '/videos')">🗑 Delete</button>{% endif %}
+  </div>
+</div>
+{% if v.status == 'generating' %}
+<div class="card" id="live-progress" style="margin-top:14px">
+  <div class="small muted" id="ci-text">Getting production status…</div>
+  <div class="bar"><div id="ci-bar" class="flowing" style="width:6%"></div></div>
+</div>
+{% endif %}
+
+<div class="approval-card" style="margin-top:16px">
+  <div>
+    {% if v.file %}
+      <video class="player" src="/media/{{ v.file }}" controls preload="metadata" playsinline></video>
+    {% else %}
+      <div class="player" style="display:flex;align-items:center;justify-content:center;color:var(--muted)">
+        {{ 'Generating…' if v.status == 'generating' else 'No video yet' }}
+      </div>
+    {% endif %}
+  </div>
+  <div>
+    <table style="margin-bottom:16px">
+      <tr><th style="width:170px">Title</th><td>{{ v.title or '—' }}</td></tr>
+      <tr><th>Topic</th><td>{{ v.topic or '—' }}</td></tr>
+      {% if v.request %}<tr><th>Your request</th><td>{{ v.request }}</td></tr>{% endif %}
+      <tr><th>API cost</th><td>{{ v.cost_usd | usd }}</td></tr>
+      <tr><th>Duration / render</th><td>{{ v.duration_sec | duration }} / {{ v.render_sec | duration }}</td></tr>
+      <tr><th>Created</th><td>{{ v.created_at | date }}</td></tr>
+      <tr><th>Finished</th><td>{{ v.finished_at | date }}</td></tr>
+      <tr><th>Scheduled publish</th><td>{{ v.scheduled_publish | date }}</td></tr>
+      <tr><th>Attempt</th><td>{{ v.attempt }}</td></tr>
+      {% if v.source_video_id %}<tr><th>Replacement for</th><td><a href="/videos/{{ v.source_video_id }}">#{{ v.source_video_id }}</a></td></tr>{% endif %}
+      {% if v.reject_reason %}<tr><th>Reject reason</th><td>{{ REJECT_REASONS[v.reject_reason] }}{% if v.reject_note %} — {{ v.reject_note }}{% endif %}</td></tr>{% endif %}
+    </table>
+
+    {% if v.status == 'approval_pending' %}
+      <div id="approval">{{ approval_formu(v, "/videos/" ~ v.id) }}</div>
+    {% elif v.status == 'error' %}
+      <div class="notification warning"><b>Error:</b><pre style="margin:8px 0 0;max-height:220px">{{ v.error }}</pre></div>
+    {% elif v.status == 'cancel' %}
+      <div class="notification warning">This video was cancelled. You can queue it again with the button above or delete it.</div>
+    {% elif v.status in ('approved', 'published') %}
+      {% if v.youtube_id %}
+        <div class="notification info">
+          {% if v.upload_status == 'scheduled' %}Uploaded to YouTube and scheduled for <b>{{ v.scheduled_publish | date }}</b>; YouTube publishes it itself at that time.
+          {% else %}Live on YouTube.{% endif %}
+          <a href="https://youtube.com/shorts/{{ v.youtube_id }}" target="_blank" rel="noopener">Open video</a> ·
+          <a href="https://studio.youtube.com/video/{{ v.youtube_id }}/edit" target="_blank" rel="noopener">YouTube Studio</a>
+        </div>
+      {% elif v.upload_status in ('pending', 'uploading') and not v.upload_error %}
+        <div class="notification info">Approved. Scheduled publish: <b>{{ v.scheduled_publish | date }}</b>. {{ UPLOAD_STATUSES[v.upload_status] }} (the worker uploads it within a few minutes).</div>
+      {% elif v.upload_status in ('pending', 'connection', 'error') %}
+        <div class="notification warning"><b>{{ UPLOAD_STATUSES[v.upload_status] }}:</b> {{ v.upload_error or '' }}
+          {% if v.next_upload and v.upload_status != 'error' %}<br><span class="small">Next attempt: {{ v.next_upload | date }}</span>{% endif %}
+          <div style="margin-top:8px"><button class="btn" onclick="transaction('/videos/{{ v.id }}/upload', {}, null)">Retry now</button>
+          {% if v.upload_status == 'connection' %}<a class="btn" href="/channels/{{ v.channel_id }}">Connect channel</a>{% endif %}</div>
+        </div>
+      {% else %}
+        <div class="notification info">Approved. Scheduled publish: <b>{{ v.scheduled_publish | date }}</b>.
+          <div style="margin-top:8px"><button class="btn" onclick="transaction('/videos/{{ v.id }}/upload', {}, 'Upload this video to YouTube? If the publish time has passed it goes live immediately.')">Upload to YouTube</button></div>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% set n = v.ai_notes or {} %}
+{% if n.get('quality') %}
+<h2>Automatic quality check <span class="status {{ 'd-approved' if n.quality.passed else 'd-rejected' }}">{{ n.quality.score }}/10</span></h2>
+<div class="card">
+  <div class="labels">
+    {% for k2, p in n.quality.criteria.items() %}<span class="label">{{ {'topic':'Topic strength','opening':'First seconds','story':'Story flow','visual_relation':'Visual-narration fit','variety':'Visual variety','tempo':'Tempo','slide_not':'Not a slideshow','real':'Real footage','layout':'Text layout'}.get(k2, k2) }}: <b>{{ p }}</b></span>{% endfor %}
+  </div>
+  {% if n.quality.visual_again %}<p class="small" style="margin:6px 0 0">The visual plan was automatically rebuilt and the video re-rendered (the first version scored {{ n.quality.previous_score }}/10; narration and audio unchanged).</p>{% endif %}
+  {% if n.quality.visual_again_tried is defined and n.quality.visual_again_tried is not none %}<p class="small muted" style="margin:6px 0 0">The visual plan rebuild was attempted, but the new version ({{ n.quality.visual_again_tried }}/10) wasn't better, so the first version was kept.</p>{% endif %}
+  {% if n.quality.issues %}<ul style="margin:6px 0 0 18px;padding:0">{% for p in n.quality.issues %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% if n.get('editor') %}
+<h2>Editor {{ 'fixes' if n.editor.fixed else 'review' }} <span class="status {{ 'd-approved' if n.editor.passed else 'd-rejected' }}">{{ n.editor.average }}/10</span>{% if n.editor.fixed and n.editor.first_average is not none %} <span class="small muted">(draft {{ n.editor.first_average }}/10 idi)</span>{% endif %}</h2>
+<div class="card">
+  <div class="labels">
+    {% for k2, p in n.editor.scores.items() %}<span class="label">{{ {'hook':'hook','accuracy':'accuracy','language':'lang','clarity':'clarity','visuals':'visuals','pacing':'tempo','ending':'ending'}.get(k2, k2) }}: <b>{{ p }}</b></span>{% endfor %}
+  </div>
+  {% if n.editor.summary %}<p style="margin:6px 0">{{ n.editor.summary }}</p>{% endif %}
+  {% if n.editor.issues %}<p class="small muted" style="margin:6px 0 2px">{{ 'Issues found in the draft and fixed:' if n.editor.fixed else 'Issues:' }}</p><ul style="margin:0 0 0 18px;padding:0">{% for p in n.editor.issues %}<li>{% if p.scene %}<b>Scene {{ p.scene }}:</b> {% endif %}{{ p.problem }} <span class="muted">→ {{ p.fix }}</span></li>{% endfor %}</ul>{% endif %}
+  <p class="small muted" style="margin-bottom:0">{{ 'The editor fixed the script. ' if n.editor.fixed }}{{ ('Template repairs: ' ~ n.repair ~ ' kez.') if n.repair }}</p>
+</div>
+{% endif %}
+{% if n.get('facts') %}<h2>Sources</h2>{% include "_ai_summary.html" %}{% endif %}
+
+{% if calls %}
+<details class="collapsible"><summary><h2>API calls <span class="muted small">({{ calls | length }} calls, {{ v.cost_usd | usd }})</span></h2></summary>
+<div class="painting-kap"><table>
+  <thead><tr><th>Step</th><th>Provider / model</th><th>Input</th><th>Output</th><th>Cache</th><th>Searches / characters</th><th>Duration</th><th>Cost</th></tr></thead>
+  <tbody>
+  {% for c in calls %}
+  <tr style="{{ 'color:var(--danger)' if not c.success }}">
+    <td>{{ c.step }}</td><td class="small">{{ c.provider }} · {{ c.model }}</td>
+    <td>{{ c.input or '' }}</td><td>{{ c.output or '' }}</td>
+    <td class="small">{% if c.cache_reading or c.cache_write %}{{ c.cache_reading }} read / {{ c.cache_write }} write{% endif %}</td>
+    <td>{{ c.search or '' }}{{ c.chars or '' }}</td><td>{{ c.duration_sec | duration }}</td>
+    <td>{{ c.cost_usd | usd if c.success else ('error: ' ~ (c.error or '')[:60]) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+</details>
+{% endif %}
+
+<div class="two" style="margin-top:20px">
+  <div>
+    <h2>Event history</h2>
+    <div class="card">
+      <ul class="time-chart">
+      {% for o in events %}
+        <li><span class="muted small">{{ o.time | date("%d.%m %H:%M:%S") }}</span> &nbsp; <b>{{ EVENT_NAMES.get(o.event, o.event | replace("_", " ")) }}</b>{% if o.description %} — {{ o.description }}{% endif %}</li>
+      {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div>
+    <details class="collapsible"><summary><h2>Scene plan <span class="muted small">({{ v.plan.scenes | length }} scenes, technical)</span></h2></summary>
+    <pre>{{ v.plan | json_pretty }}</pre></details>
+  </div>
+</div>
+{% endblock %}
+{% block betik %}
+<script>
+document.querySelectorAll("[data-counter-for]").forEach(s => {
+  const i = document.getElementById(s.dataset.counterFor);
+  const f = () => s.textContent = `(${i.value.length}/100)`;
+  i.addEventListener("input", f); f();
+});
+{% if v.status == 'generating' %}
+// live progress while generating; the page reloads itself when done
+(async function watch() {
+  try {
+    const d = await (await fetch("/api/dashboard", { cache: "no-store" })).json();
+    const i = d.worker, in_progress = d.in_progress.find(x => x.id === {{ v.id }});
+    if (!in_progress) { location.reload(); return; }
+    if (i && i.live && i.video_id === {{ v.id }}) {
+      document.getElementById("ci-text").textContent = (STAGE_NAME[i.stage] || "Preparing") + " · " + (i.detail || "");
+      const c = document.getElementById("ci-bar");
+      if (i.progress != null) { c.classList.remove("flowing"); c.style.width = Math.round(i.progress * 100) + "%"; }
+    } else document.getElementById("ci-text").textContent = "Waiting in queue";
+  } catch (e) {}
+  setTimeout(watch, 2500);
+})();
+{% endif %}
+</script>
+{% endblock %}

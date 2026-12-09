@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_video_transaction.html" import approval_formu %}
+{% block title %}Approval queue{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Approval queue {% if videos %}<span class="muted">({{ videos | length }})</span>{% endif %}</h1>
+    <p class="muted" style="margin:2px 0 0">Watch, fix the title, approve. An approved video is scheduled for the channel's next free publish slot.</p>
+  </div>
+</div>
+{% if videos %}
+<div class="approval-list">
+  {% for v in videos %}
+  <div class="approval-card" id="v{{ v.id }}">
+    <video class="player" src="/media/{{ v.file }}" controls preload="metadata" playsinline {% if cover(v.file) %}poster="{{ cover(v.file) }}"{% endif %}></video>
+    <div>
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:start">
+        <div>
+          <a href="/videos/{{ v.id }}" class="muted small">#{{ v.id }}</a>
+          <h2 style="margin:2px 0 0">{{ v.channel_name }}</h2>
+        </div>
+        <span style="display:flex;gap:6px">
+          <a class="icon-btn" title="Download" href="/media/{{ v.file }}?download=1">⤓</a>
+          <button class="icon-btn" title="Delete" onclick="transaction('/videos/{{ v.id }}/delete', {}, 'Delete #{{ v.id }}?')">🗑</button>
+        </span>
+      </div>
+      {% set ed = (v.ai_notes or {}).get('editor') %}
+      {% if v.topic %}<p style="margin:6px 0 0"><b>Topic:</b> {{ v.topic }}</p>{% endif %}
+      {% if v.request %}<p style="margin:4px 0 0" class="muted"><b>Your request:</b> {{ v.request }}</p>{% endif %}
+      <div class="labels">
+        <span class="label">{{ LANGS[v.lang] }}</span>
+        <span class="label">{{ v.duration_sec | duration }} video</span>
+        <span class="label">render {{ v.render_sec | duration }}</span>
+        <span class="label">{{ v.plan.scenes | length }} scenes</span>
+        {% if v.source_video_id %}<span class="label">#{{ v.source_video_id }} replacement</span>{% endif %}
+        <span class="label">{{ v.finished_at | date }}</span>
+        {% if v.cost_usd %}<span class="label">cost {{ v.cost_usd | usd }}</span>{% endif %}
+        {% if ed %}<span class="status {{ 'd-approved' if ed.passed else 'd-rejected' }}">editor {{ ed.average }}/10</span>{% endif %}
+      </div>
+      {% include "_ai_summary.html" %}
+      {{ approval_formu(v, "/") }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty">
+  <b>No videos awaiting approval</b>
+  {% if ist.channel_count == 0 %}
+    First <a href="/channels/fresh">add a channel</a>, then click "Generate video" on the channel page.
+  {% elif ist.queued or ist.generating %}
+    {{ ist.queued + ist.generating }} videos in progress. Production continues while the worker window is open; they show up here when ready.
+  {% else %}
+    You can generate new videos from a channel page or with "Start daily production" at the top.
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+document.querySelectorAll("[data-counter-for]").forEach(s => {
+  const i = document.getElementById(s.dataset.counterFor);
+  const f = () => s.textContent = `(${i.value.length}/100)`;
+  i.addEventListener("input", f); f();
+});
+</script>
+{% endblock %}

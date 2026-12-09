@@ -1,0 +1,18 @@
+{
+  "name": "Animal Extremes",
+  "lang": "en",
+  "content_kind": "script",
+  "status": "test",
+  "niche": "The most extreme records and abilities in the animal kingdom, told with numbers and everyday comparisons: fastest, strongest, longest-living, deepest-diving and most venomous animals, plus 'human vs animal' matchups and the truth behind common animal myths.",
+  "style_guide": "AUDIENCE: curious general viewers aged 13-40. Assume no biology background.\n\nTONE: an excited but measured documentary narrator; address the viewer as 'you'. Deliver the surprising fact with calm confidence, no exclamation-mark spam.\n\nCONTENT RULES:\n- One animal or one record/comparison per video.\n- Make every number tangible: compare speed to a car on the highway, length to a bus, weight to everyday objects, lifespan to a human life. Use bar_compare, scale_compare, versus and big_number for these.\n- Use only well-established facts. Say 'about' or 'roughly' for estimates; when there is a range, use the lower value.\n- Myth-busting videos are welcome: state the myth first, then show the truth.\n\nENDING: an easy question, e.g. 'Which one surprised you more?'.\n\nAVOID: gore, content that encourages harming animals or dangerous behaviour, pet-care or health advice, unverifiable viral claims.",
+  "brand_name": "Animal Extremes",
+  "accent_color": "#ff7a1a",
+  "source_note": "",
+  "publish_hours": "13:00, 20:00",
+  "daily_video": 1,
+  "voice_id": "en-US-AndrewMultilingualNeural",
+  "voice_speed": 1.0,
+  "target_duration": 50,
+  "backdrop": "pop",
+  "web_search": 0
+}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Statistics{% endblock %}
+{% macro percent(v) %}{% if v is none %}<span class="muted">—</span>{% else %}<span class="{{ 'rise' if v >= 0 else 'fall' }}">{{ '+' if v > 0 }}{{ '%.1f' % v }}%</span>{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Statistics</h1>
+    <p>The last 28 days of your channels connected to YouTube. YouTube numbers lag 1-3 days; this page updates at most once an hour.</p>
+  </div>
+  {% if client and lines %}
+  <div class="ist-refresh">
+    <span class="small muted">Last updated: {{ time }}</span>
+    <a class="btn" href="/stats?refresh=1" onclick="this.textContent='Fetching…'">Refresh</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if not client %}
+<div class="card empty-card">
+  <b>YouTube connection is not set up.</b>
+  <p class="muted">To see statistics, first upload the Google client file and connect your channels.</p>
+  <a class="btn main" href="/youtube">Go to YouTube setup</a>
+</div>
+{% elif not lines %}
+<div class="card empty-card">
+  <b>No channels connected to YouTube yet.</b>
+  <p class="muted">Once you connect a channel, subscriber, view and revenue figures appear here.</p>
+  <a class="btn main" href="/youtube">Connect channels</a>
+</div>
+{% else %}
+
+<div class="ist-cards">
+  <div class="ist-card live">
+    <span class="ist-label"><i class="live-point"></i>Today</span>
+    <b class="ist-value">{% if total.today is not none %}{{ total.today|short }}{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if total.today is not none %}views since midnight · as of {{ hour(total.today_last) }} {% else %}shown once the worker starts its hourly snapshots{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Total subscribers</span>
+    <b class="ist-value">{{ total.subscriber|whole }}</b>
+    <span class="ist-alt">{% if total.subscriber28 %}<span class="{{ 'rise' if total.subscriber28 >= 0 else 'fall' }}">{{ '+' if total.subscriber28 > 0 }}{{ total.subscriber28|whole }}</span> in the last 28 days{% else %}{{ total.channel }} channels{% endif %}</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Views · 28 days</span>
+    <b class="ist-value">{{ total.views28|short }}</b>
+    <span class="ist-alt">{{ percent(total.change) }} vs. the previous 28 days</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Watch time · 28 days</span>
+    <b class="ist-value">{{ total.hour28|short }} <small>hours</small></b>
+    <span class="ist-alt">total time viewers spent on your videos</span>
+  </div>
+  <div class="ist-card">
+    <span class="ist-label">Estimated revenue · 28 days</span>
+    <b class="ist-value">{% if total.revenue28 is not none %}<small>$</small>{{ '%.2f' % total.revenue28 }}{% else %}—{% endif %}</b>
+    <span class="ist-alt">{% if total.revenue28 is none %}shown once the channels join the YouTube Partner Program{% else %}YouTube's estimate, not the final payout{% endif %}</span>
+  </div>
+</div>
+
+{% if chart %}
+<div class="card ist-chart">
+  <div class="ist-chart-head"><h2>Daily views</h2><span class="small muted">all channels · last 90 days{% if total.data_date %} · YouTube Analytics data through {{ day_name(total.data_date) }} (today's views are in the “Today” box above){% endif %}</span></div>
+  {{ chart|safe }}
+</div>
+{% endif %}
+
+<div class="section-head"><h2>Channels</h2><span class="small muted">Click a row: detailed statistics for the channel</span></div>
+<div class="painting-kap">
+<table class="ist-painting">
+  <thead><tr>
+    <th>Channel</th>
+    <th class="right" title="Growth in views of the last 50 videos since midnight (local time); measured every hour">Today</th>
+    <th class="right">Subscribers</th>
+    <th class="right" title="Total views in the last 28 days">Views 28 d</th>
+    <th class="right" title="Change vs. the previous 28 days">Change</th>
+    <th class="right" title="Subscribers gained in the last 28 days (minus those lost)">New subscribers</th>
+    <th class="right" title="The average percentage of a video that viewers watch. Above 70% is good for Shorts; it can exceed 100% (rewatches).">View percentage</th>
+    <th title="From 1 February 2027, Shorts ad revenue requires 10 million qualified Shorts views per channel in the last 90 days.">Shorts revenue threshold (90 d)</th>
+    <th class="right">Revenue 28 d</th>
+  </tr></thead>
+  <tbody>
+  {% for s in lines %}{% set r = s.r %}{% set o = r.summary or {} %}
+  <tr class="click" onclick="location.href='/stats/{{ s.channel.id }}'">
+    <td>
+      <div class="ist-channel">
+        {% if o.image %}<img src="{{ o.image }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="ist-empty-image"></span>{% endif %}
+        <span><a href="/stats/{{ s.channel.id }}"><b>{{ s.channel.name }}</b></a>
+          <small class="muted">{{ LANGS[s.channel.lang] }}{% if o.video %} · {{ o.video }} video{% endif %}</small></span>
+      </div>
+      {% if r.dropped %}<div class="ist-not fall">Connection lost: <a href="/channels/{{ s.channel.id }}/youtube/connect" onclick="event.stopPropagation()">reconnect</a></div>
+      {% elif not r.analytics_permission %}<div class="ist-not">For detailed numbers <a href="/channels/{{ s.channel.id }}/youtube/connect" onclick="event.stopPropagation()">reconnect once</a></div>
+      {% elif r.analytics_error %}<div class="ist-not fall">{{ r.analytics_error }}</div>{% endif %}
+      {% for h in r.errors or [] %}<div class="ist-not fall">{{ h }}</div>{% endfor %}
+    </td>
+    <td class="right">{% if s.today and s.today.views is not none %}<b class="live-number">{{ s.today.views|short }}</b>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="right">{% if o.subscriber_hidden %}<span class="muted" title="The channel hides its subscriber count">hidden</span>{% else %}{{ o.subscriber|whole }}{% endif %}</td>
+    {% if r.last28 %}
+    <td class="right"><b>{{ r.last28.views|short }}</b></td>
+    <td class="right">{{ percent(r.last28.change) }}</td>
+    <td class="right"><span class="{{ 'rise' if r.last28.subscriber_net >= 0 else 'fall' }}">{{ '+' if r.last28.subscriber_net > 0 }}{{ r.last28.subscriber_net|whole }}</span></td>
+    <td class="right">{% if r.last28.ratio is defined %}{{ ('%.0f' % r.last28.ratio) }}%{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>
+      {% set p = ((r.shorts_90 or 0) / threshold * 100) %}
+      <div class="threshold" title="{{ (r.shorts_90 or 0)|whole }} / {{ threshold|whole }}{% if not r.shorts_90_exact %} (all views; Shorts breakdown unavailable){% endif %}">
+        <div class="threshold-bar"><div style="width:{{ [p, 100]|min }}%" class="{{ 'done' if p >= 100 }}"></div></div>
+        <span class="small">{{ (r.shorts_90 or 0)|short }} / {{ threshold|short }}</span>
+      </div>
+    </td>
+    <td class="right">{% if r.last28.revenue is defined and r.last28.revenue is not none %}${{ '%.2f' % r.last28.revenue }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    {% else %}
+    <td class="right muted" colspan="2">{% if r.history_views_28 is defined and r.history_views_28 is not none %}+{{ r.history_views_28|short }} views{% else %}—{% endif %}</td>
+    <td class="right">{% if r.history_subscriber_28 is defined and r.history_subscriber_28 is not none %}{{ '+' if r.history_subscriber_28 > 0 }}{{ r.history_subscriber_28|whole }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="right muted">—</td><td class="muted">—</td><td class="right muted">—</td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if unconnected %}
+<p class="small muted" style="margin-top:12px">Channels not connected to YouTube: {% for k in unconnected %}<a href="/channels/{{ k.id }}">{{ k.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+  <a href="/youtube">Go to the YouTube page to connect</a>.</p>
+{% endif %}
+{% endif %}
+
+<details class="card ist-description">
+  <summary><b>What do these numbers mean?</b></summary>
+  <dl>
+    <dt>Today</dt><dd>Views received by the channels' last 50 videos since midnight (local time). Because YouTube's detailed analytics lag 1-3 days behind, today's number is computed separately from the snapshots the worker takes every hour; “Refresh” measures instantly.</dd>
+    <dt>Views · 28 days</dt><dd>Total views of all videos in the last 28 days. The percentage next to it is the rise or fall vs. the previous 28 days.</dd>
+    <dt>New subscribers</dt><dd>Net count: subscribers gained minus those who unsubscribed.</dd>
+    <dt>View percentage</dt><dd>The average percentage of a video that viewers watch. One of the signals the Shorts algorithm weighs most; 70% and above is good, over 100% means the video is being rewatched.</dd>
+    <dt>Shorts revenue threshold</dt><dd>Under YouTube's new rule, from 1 February 2027 a channel earns a share of Shorts ad revenue if it gets at least 10 million qualified Shorts views in the last 90 days. When the bar is full the channel has passed this threshold. (To join YPP, new channels also need 1,000 subscribers and 20 million Shorts views in 90 days.)</dd>
+    <dt>Estimated revenue and RPM</dt><dd>Estimated earnings calculated by YouTube; the final payout shows up in AdSense at the end of the month. RPM is earnings per 1,000 views.</dd>
+    <dt>Why are some numbers empty?</dt><dd>Detailed numbers require the channel to be connected with the “analytics permission”: click the <i>reconnect once</i> link in the channel row and pick the same Google account. In your Google Cloud project, <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noopener">YouTube Analytics API</a> must also be enabled.</dd>
+  </dl>
+</details>
+{% endblock %}

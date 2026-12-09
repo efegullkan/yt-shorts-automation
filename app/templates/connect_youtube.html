@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Connect to YouTube{% endblock %}
+{% block content %}
+<div class="section-head"><h1>{{ k.name }}: Connect to YouTube</h1></div>
+
+<div class="card" style="margin-bottom:18px">
+  <ol style="margin:0 0 0 18px;padding:0;line-height:1.8">
+    <li><a class="btn main" href="{{ address }}" target="_blank" rel="noopener">Open the Google consent page</a>
+      <span class="small muted">opens in a new tab</span></li>
+    <li>Choose the Google account that owns this channel and grant permission. If an "unverified app" warning appears, click
+      <b>Advanced → Go to ... (unsafe)</b> (it's your app).</li>
+    <li>Google redirects you to an address starting with <code>http://127.0.0.1:8799/?state=...</code>, and the page shows
+      <b>"can't be reached"</b>. This is normal. Copy the <b>entire address in the address bar</b> of that tab.</li>
+    <li>Paste the address you copied here:</li>
+  </ol>
+  <form method="post" action="/youtube/redirect" style="margin-top:12px">
+    <input name="address" required autocomplete="off" spellcheck="false"
+           placeholder="http://127.0.0.1:8799/?state=...&code=..." style="width:100%">
+    <div style="margin-top:10px"><button class="btn main" type="submit">Complete connection</button>
+      <a class="btn" href="/channels/{{ k.id }}">Cancel</a></div>
+  </form>
+  <p class="small muted" style="margin:12px 0 0">This request is valid for 15 minutes. The address contains a one-time code;
+    don't share it with anyone. Your password is never entered into this program.</p>
+</div>
+{% endblock %}

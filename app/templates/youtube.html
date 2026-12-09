@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}YouTube{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Automatic publishing to YouTube</h1></div>
+
+<div class="card" style="margin-bottom:18px">
+  <h2 style="margin-top:0">How it works</h2>
+  <ol style="margin:0 0 0 18px;padding:0;line-height:1.7">
+    <li>The video is produced and goes through the automatic quality check.</li>
+    <li>You approve it (or, if <b>auto-approval</b> is on for the channel, the system approves it) and the video is scheduled for the channel's next free publish slot.</li>
+    <li>The worker uploads the video to YouTube right away and <b>schedules</b> it for that time. YouTube publishes the video itself at that time; your computer doesn't need to be on.</li>
+    <li>If something fails (internet, quota, connection expiry) the system retries on its own and shows the reason on the video page.</li>
+  </ol>
+  <p class="small muted" style="margin:10px 0 0">
+    Automatic upload: <b>{{ 'on' if upload else 'off (YOUTUBE_UPLOAD=0)' }}</b> ·
+    Daily automatic production: <b>{{ 'every day after ' ~ production_time ~ '' if production_time else 'off' }}</b>
+    {% if not production_time %}(to enable it, add <code>AUTO_PRODUCTION_TIME=06:00</code> to .env and restart the program){% endif %}
+  </p>
+</div>
+
+<h2>1. Google Cloud client file {% if client %}<span class="status d-approved">Ready</span>{% else %}<span class="status d-rejected">Required</span>{% endif %}</h2>
+<div class="card" style="margin-bottom:18px">
+  {% if not client %}
+  <p style="margin-top:0">This is done once and applies to all channels (free):</p>
+  <ol style="margin:0 0 12px 18px;padding:0;line-height:1.7">
+    <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a>: create a new project (e.g. "Shorts Automation").</li>
+    <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> page: click <b>Enable</b>.
+      For the Statistics page, also enable <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noopener">YouTube Analytics API</a>.</li>
+    <li><a href="https://console.cloud.google.com/auth/branding" target="_blank" rel="noopener">OAuth consent screen</a>: user type <b>External</b>, enter the app name and your e-mail.
+      <b>Audience</b> section, set the publishing status to <b>In production</b>; if it stays in "Testing" mode the connection drops every 7 days.</li>
+    <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients</a> → <b>Create client</b> → application type <b>Desktop app</b> → create it and <b>Download JSON</b>.</li>
+    <li>Upload the downloaded <code>client_secret_....json</code> file below.</li>
+  </ol>
+  {% else %}
+  <p style="margin-top:0">Client file uploaded. Upload a new file if you want to replace it.</p>
+  <p class="small muted">For the Statistics page,
+    <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noopener">YouTube Analytics API</a>
+    must be enabled in the same Google Cloud project (just click <b>Enable</b>once).</p>
+  {% endif %}
+  <form method="post" action="/youtube/client" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <input type="file" name="file" accept=".json,application/json" required>
+    <button class="btn {{ 'main' if not client }}">Upload client file</button>
+  </form>
+  <p class="small muted" style="margin:10px 0 0">The file is stored only on the machine running the dashboard (data/youtube) and is never displayed anywhere.</p>
+</div>
+
+<h2>2. Connect your channels</h2>
+<table>
+  <thead><tr><th>Channel</th><th>Status</th><th>YouTube channel</th><th>Auto-approval</th><th></th></tr></thead>
+  <tbody>
+  {% for k in channels %}
+  <tr>
+    <td><a href="/channels/{{ k.id }}">{{ k.name }}</a></td>
+    <td>{{ CHANNEL_STATUSES[k.status] }}</td>
+    <td>{% if k.yt.connected and not k.yt.dropped %}<b>{{ k.yt.name }}</b>{% elif k.yt.dropped %}<span class="status d-rejected">Needs reconnecting</span>{% else %}<span class="muted">Not connected</span>{% endif %}</td>
+    <td>{{ 'On' if k.auto_approval else 'Off' }}</td>
+    <td style="text-align:right">
+      {% if client %}
+        {% if k.yt.connected and not k.yt.dropped %}<a class="btn" href="/channels/{{ k.id }}">Settings</a>
+        {% else %}<a class="btn main" href="/channels/{{ k.id }}/youtube/connect">Connect to YouTube</a>{% endif %}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="small muted">When connecting, Google may show a warning because the app isn't verified: since it's your own app, you can click
+  <b>Advanced → Go to ... (unsafe)</b> and continue. For each channel, choose the Google
+  account that owns it.{% if not local %} Because the dashboard runs on a server, Google sends you to a <code>127.0.0.1</code> address
+  that won't open; just copy that address and paste it into the dashboard (shown step by step when you click connect).{% endif %}</p>
+<p class="small muted">Quota: 100 uploads per day per Google project (uploads have had a separate quota since June 2026).</p>
+{% endblock %}
